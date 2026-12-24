@@ -1,24 +1,29 @@
-# Privacy Policy for Frens Window Resizer
+# Privacy policy for Frens Window Resizer
 
-**Last Updated: December 19, 2025**
+**Last updated December 24, 2026**
 
-Frens Window Resizer is committed to protecting your privacy. This Privacy Policy explains our practices regarding data collection and usage.
+Frens Window Resizer works on your device. It does not read page contents, web addresses, tab titles, or browsing history. It does not use analytics or send data to the developer or third parties.
 
-## 1. Data Collection
-Frens Window Resizer **does not collect, transmit, or store any personally identifiable information (PII)**. We do not track your browsing history, your location, or any other personal data.
+## What the extension saves
 
-## 2. Local Storage
-The extension uses `chrome.storage.local` solely to store the following technical information on your device:
-*   **Window Bounds:** The previous width, height, and position of your browser window (used to restore the window size when you toggle the resizer off).
-*   **Selected Preset:** Your preferred resize target (e.g., "Mobile" or "Tablet").
+The extension uses Chrome’s local storage on your device (`chrome.storage.local`).
 
-This data is stored strictly on your local machine and is never uploaded to any external servers or shared with third parties.
+- **Selected preset.** The extension remembers your last choice of Mobile or Tablet across restarts until you change it or remove the extension.
+- **Window settings.** When you resize a window, the extension saves its Chrome window ID, original size, position, and state (such as maximized). This lets you restore each window independently. The record also includes the preset and the time the extension first saved the window settings.
+- **Badge location.** When available, the extension saves the Chrome tab ID with the window settings so it can clear the previous tab’s badge when you switch presets or restore the window.
 
-## 3. Data Sharing
-We do not share any data with third parties. No data is sold, traded, or otherwise transferred to outside parties.
+## When the extension removes this data
 
-## 4. Changes to This Policy
+Restoring or closing a window clears its record, including the tab ID and timestamp. When Chrome starts or the extension installs or updates, it also removes records for windows that are no longer open. Removing the extension clears its local storage.
+
+## Data sharing
+
+Frens Window Resizer does not sell or share your data.
+
+## Changes to this policy
+
 We may update this Privacy Policy from time to time. Any changes will be reflected by the "Last Updated" date at the top of this page.
 
-## 5. Contact
+## Contact
+
 If you have any questions about this Privacy Policy, you can contact us at **liewcf@gmail.com** or open an issue on our project repository.
