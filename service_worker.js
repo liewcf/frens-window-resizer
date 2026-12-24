@@ -1,12 +1,13 @@
-const PRESETS = {
+export const PRESETS = {
   mobile: { width: 390, height: 844, badgeText: "M", title: "Mobile (390×844)" },
   tablet: { width: 768, height: 1024, badgeText: "T", title: "Tablet (768×1024)" }
 };
 
-const DEFAULT_PRESET_ID = "mobile";
-const SELECTED_PRESET_KEY = "selectedPreset";
+export const DEFAULT_PRESET_ID = "mobile";
+export const SELECTED_PRESET_KEY = "selectedPreset";
+export const RESTORE_KEY_PREFIX = "restoreBounds:";
 
-const storage = {
+export const storage = {
   async get(key) {
     return await chrome.storage.local.get(key);
   },
@@ -18,42 +19,56 @@ const storage = {
   }
 };
 
-function restoreKey(windowId) {
-  return `restoreBounds:${windowId}`;
+export function restoreKey(windowId) {
+  return `${RESTORE_KEY_PREFIX}${windowId}`;
 }
 
-async function setBadge(windowId, presetId) {
+function tabIdOrUndefined(tabId) {
+  return typeof tabId === "number" ? tabId : undefined;
+}
+
+async function clearStoredBadgeTab(restore, currentTabId) {
+  const storedBadgeTabId = tabIdOrUndefined(restore?.badgeTabId);
+  const activeTabId = tabIdOrUndefined(currentTabId);
+  if (storedBadgeTabId !== undefined && storedBadgeTabId !== activeTabId) {
+    await setBadge(null, storedBadgeTabId);
+  }
+}
+
+export async function setBadge(presetId, tabId) {
   try {
     const badgeText = presetId ? PRESETS[presetId]?.badgeText : "";
-    await chrome.action.setBadgeText({ windowId, text: badgeText ?? "" });
-    await chrome.action.setBadgeBackgroundColor({
-      windowId,
-      color: badgeText ? "#2563eb" : "#000000"
-    });
+    const details = { text: badgeText ?? "" };
+    if (typeof tabId === "number") details.tabId = tabId;
+
+    await chrome.action.setBadgeText(details);
+    const bgDetails = { color: badgeText ? "#2563eb" : "#000000" };
+    if (typeof tabId === "number") bgDetails.tabId = tabId;
+    await chrome.action.setBadgeBackgroundColor(bgDetails);
   } catch {
     // Ignore badge failures (e.g., older Chrome versions).
   }
 }
 
-async function getSelectedPresetId() {
+export async function getSelectedPresetId() {
   const selected = await storage.get(SELECTED_PRESET_KEY);
   const presetId = selected?.[SELECTED_PRESET_KEY];
   return PRESETS[presetId] ? presetId : DEFAULT_PRESET_ID;
 }
 
-async function setSelectedPresetId(presetId) {
+export async function setSelectedPresetId(presetId) {
   if (!PRESETS[presetId]) return;
   await storage.set({ [SELECTED_PRESET_KEY]: presetId });
 }
 
-async function ensureNormalState(windowId) {
+export async function ensureNormalState(windowId) {
   const win = await chrome.windows.get(windowId);
   if (win.state !== "normal") {
     await chrome.windows.update(windowId, { state: "normal" });
   }
 }
 
-function captureBounds(win) {
+export function captureBounds(win) {
   return {
     left: typeof win.left === "number" ? win.left : 0,
     top: typeof win.top === "number" ? win.top : 0,
@@ -63,8 +78,9 @@ function captureBounds(win) {
   };
 }
 
-async function applyPreset(windowId, presetId) {
-  const preset = PRESETS[presetId] ?? PRESETS[DEFAULT_PRESET_ID];
+export async function applyPreset(windowId, presetId, tabId) {
+  const actualPresetId = PRESETS[presetId] ? presetId : DEFAULT_PRESET_ID;
+  const preset = PRESETS[actualPresetId];
   if (!preset) return;
 
   const win = await chrome.windows.get(windowId);
@@ -74,7 +90,19 @@ async function applyPreset(windowId, presetId) {
   const restore = existing?.[key];
 
   const bounds = restore?.bounds ?? captureBounds(win);
-  await storage.set({ [key]: { bounds, presetId, storedAt: restore?.storedAt ?? Date.now() } });
+  const badgeTabId = tabIdOrUndefined(tabId) ?? tabIdOrUndefined(restore?.badgeTabId);
+  await clearStoredBadgeTab(restore, tabId);
+  const restoreState = {
+    bounds,
+    presetId: actualPresetId,
+    storedAt: restore?.storedAt ?? Date.now()
+  };
+  if (badgeTabId !== undefined) {
+    restoreState.badgeTabId = badgeTabId;
+  }
+  await storage.set({
+    [key]: restoreState
+  });
 
   await ensureNormalState(windowId);
   await chrome.windows.update(windowId, {
@@ -85,10 +113,10 @@ async function applyPreset(windowId, presetId) {
     focused: true
   });
 
-  await setBadge(windowId, presetId);
+  await setBadge(actualPresetId, tabId);
 }
 
-async function restoreWindow(windowId, bounds) {
+export async function restoreWindow(windowId, bounds) {
   await ensureNormalState(windowId);
 
   const { left, top, width, height, state } = bounds ?? {};
@@ -111,7 +139,7 @@ async function restoreWindow(windowId, bounds) {
   }
 }
 
-async function toggleWindow(windowId) {
+export async function toggleWindow(windowId, tabId) {
   const key = restoreKey(windowId);
   const existing = await storage.get(key);
   const restore = existing?.[key];
@@ -119,19 +147,20 @@ async function toggleWindow(windowId) {
   if (restore?.bounds) {
     await restoreWindow(windowId, restore.bounds);
     await storage.remove(key);
-    await setBadge(windowId, null);
+    await clearStoredBadgeTab(restore, tabId);
+    await setBadge(null, tabId);
     return;
   }
 
   const presetId = await getSelectedPresetId();
-  await applyPreset(windowId, presetId);
+  await applyPreset(windowId, presetId, tabId);
 }
 
-const MENU_ID_MOBILE = "preset-mobile";
-const MENU_ID_TABLET = "preset-tablet";
-const MENU_ID_RESTORE = "restore";
+export const MENU_ID_MOBILE = "preset-mobile";
+export const MENU_ID_TABLET = "preset-tablet";
+export const MENU_ID_RESTORE = "restore";
 
-async function setupContextMenus() {
+export async function setupContextMenus() {
   await chrome.contextMenus.removeAll();
 
   chrome.contextMenus.create({
@@ -156,17 +185,43 @@ async function setupContextMenus() {
   });
 }
 
+export async function cleanupStaleRestoreBounds() {
+  const stored = await storage.get(null);
+  const windows = await chrome.windows.getAll();
+  const openWindowIds = new Set(
+    windows
+      .map((win) => win.id)
+      .filter((id) => typeof id === "number")
+  );
+
+  const staleKeys = Object.keys(stored ?? {}).filter((key) => {
+    if (!key.startsWith(RESTORE_KEY_PREFIX)) return false;
+    const windowId = Number(key.slice(RESTORE_KEY_PREFIX.length));
+    return !openWindowIds.has(windowId);
+  });
+
+  if (staleKeys.length > 0) {
+    await storage.remove(staleKeys);
+  }
+}
+
+export async function initializeExtension() {
+  await setupContextMenus();
+  await cleanupStaleRestoreBounds();
+}
+
+
 chrome.action.onClicked.addListener(async (tab) => {
   const windowId = tab?.windowId;
   if (typeof windowId !== "number") return;
 
   try {
-    await toggleWindow(windowId);
+    await toggleWindow(windowId, tab.id);
   } catch (err) {
     console.error("Toggle failed:", err);
     try {
       await storage.remove(restoreKey(windowId));
-      await setBadge(windowId, null);
+      await setBadge(null, tab.id);
     } catch {
       // Ignore cleanup failures.
     }
@@ -174,27 +229,28 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.runtime.onInstalled.addListener(() => {
-  setupContextMenus().catch((err) => console.error("Context menu init failed:", err));
+  initializeExtension().catch((err) => console.error("Extension init failed:", err));
 });
 
 chrome.runtime.onStartup?.addListener(() => {
-  setupContextMenus().catch((err) => console.error("Context menu init failed:", err));
+  initializeExtension().catch((err) => console.error("Extension init failed:", err));
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const windowId = tab?.windowId;
+  const tabId = tab?.id;
   if (typeof windowId !== "number") return;
 
   try {
     if (info.menuItemId === MENU_ID_MOBILE) {
       await setSelectedPresetId("mobile");
-      await applyPreset(windowId, "mobile");
+      await applyPreset(windowId, "mobile", tabId);
       return;
     }
 
     if (info.menuItemId === MENU_ID_TABLET) {
       await setSelectedPresetId("tablet");
-      await applyPreset(windowId, "tablet");
+      await applyPreset(windowId, "tablet", tabId);
       return;
     }
 
@@ -206,7 +262,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
       await restoreWindow(windowId, restore.bounds);
       await storage.remove(key);
-      await setBadge(windowId, null);
+      await clearStoredBadgeTab(restore, tabId);
+      await setBadge(null, tabId);
     }
   } catch (err) {
     console.error("Context menu action failed:", err);

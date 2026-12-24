@@ -1,8 +1,8 @@
-**Frens Window Resizer** is the fastest way to test responsive designs without leaving your keyboard. Designed for developers and designers who need a quick, no-nonsense way to toggle their browser window between standard mobile dimensions and their desktop view.
+**Frens Window Resizer** lets you switch between mobile and tablet window sizes in Chrome. Click the extension icon again to restore the previous window size and position.
 
 **🚀 Key Features:**
 
-*   **One-Click Toggle:** Click the icon to snap your window to a mobile size (`390x844`). Click again to restore it *exactly* to where it was—position and size preserved.
+*   **One-Click Toggle:** Click the icon to resize the current window. Click again to restore its previous size and position.
 *   **Smart Presets:** Right-click the extension icon to switch between:
     *   📱 **Mobile:** 390 x 844 (iPhone 12/13/14 Pro style)
     *   📟 **Tablet:** 768 x 1024 (iPad Mini / standard tablet style)
@@ -19,7 +19,7 @@
 1. Open `chrome://extensions`
 2. Enable **Developer mode**
 3. Click **Load unpacked**
-4. Select the extension folder
+4. Select the folder that contains `manifest.json`. For a release ZIP, extract it first. For a Git checkout, select the repository root.
 
 ## Usage
 
@@ -28,6 +28,12 @@
 - Right-click the extension icon to choose a preset:
   - **Mobile** (`390x844`)
   - **Tablet** (`768x1024`)
+
+Presets specify the outer window size. Chrome may adjust the width or height to fit its minimum window size and your available screen space.
+
+## Tests
+
+Run `node --test` from the repository root with Node.js 22.12 or later. No package installation is needed.
 
 ## Uninstall
 
